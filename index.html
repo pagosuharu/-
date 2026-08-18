@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ハル">
+<meta name="theme-color" content="#D9E3DE">
+<title>ハル</title>
+<style>
+  :root{
+    --ground:#D9E3DE;
+    --ground-deep:#BCCCC4;
+    --paper:#F8F5ED;
+    --ink:#23302B;
+    --ink-soft:#7A8880;
+    --seal:#C4452E;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    background:radial-gradient(120% 90% at 50% 18%, var(--ground) 0%, var(--ground-deep) 100%);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:clamp(20px,5vh,38px);
+    padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom));
+    -webkit-font-smoothing:antialiased;
+    -webkit-tap-highlight-color:transparent;
+    overflow:hidden;
+  }
+  .clock{
+    width:min(84vw,84vh,420px);
+    height:auto;
+    display:block;
+    filter:drop-shadow(0 14px 30px rgba(35,48,43,.18));
+  }
+  .hand{transform-origin:100px 100px;}
+  #second{transition:transform .18s cubic-bezier(.34,1.5,.64,1);}
+  .caption{
+    text-align:center;
+    line-height:1.7;
+  }
+  .date{
+    font-size:.92rem;
+    letter-spacing:.14em;
+    color:var(--ink);
+    font-weight:500;
+  }
+  .digital{
+    font-size:.78rem;
+    letter-spacing:.22em;
+    color:var(--ink-soft);
+    font-variant-numeric:tabular-nums;
+  }
+  @media (prefers-reduced-motion:reduce){
+    #second{transition:none;}
+  }
+</style>
+</head>
+<body>
+
+<svg class="clock" viewBox="0 0 200 200" role="img" aria-label="ハルの時計">
+  <!-- 文字盤 -->
+  <circle cx="100" cy="100" r="94" fill="var(--paper)"/>
+  <circle cx="100" cy="100" r="94" fill="none" stroke="var(--ink)" stroke-width="1.1" opacity=".85"/>
+  <circle cx="100" cy="100" r="88" fill="none" stroke="var(--ink)" stroke-width=".4" opacity=".3"/>
+
+  <g id="ticks" stroke="var(--ink)" stroke-linecap="round"></g>
+
+  <!-- 落款「ハル」 -->
+  <g>
+    <rect x="74" y="74" width="52" height="52" rx="9" fill="var(--seal)"/>
+    <text x="100" y="88.5" text-anchor="middle" dominant-baseline="central"
+          fill="var(--paper)" font-size="21" font-weight="600"
+          font-family="'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif">ハ</text>
+    <text x="100" y="112.5" text-anchor="middle" dominant-baseline="central"
+          fill="var(--paper)" font-size="21" font-weight="600"
+          font-family="'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif">ル</text>
+  </g>
+
+  <!-- 針 -->
+  <g id="hour" class="hand">
+    <path d="M100 46 L104 100 L96 100 Z" fill="var(--ink)"/>
+    <rect x="97.4" y="98" width="5.2" height="12" rx="2.6" fill="var(--ink)"/>
+  </g>
+  <g id="minute" class="hand">
+    <path d="M100 22 L102.6 100 L97.4 100 Z" fill="var(--ink)"/>
+    <rect x="98.2" y="98" width="3.6" height="16" rx="1.8" fill="var(--ink)"/>
+  </g>
+  <g id="second" class="hand">
+    <rect x="99.25" y="18" width="1.5" height="98" rx=".75" fill="var(--seal)"/>
+    <circle cx="100" cy="100" r="3.4" fill="var(--seal)"/>
+    <circle cx="100" cy="100" r="1.3" fill="var(--paper)"/>
+  </g>
+</svg>
+
+<div class="caption">
+  <div class="date" id="date"></div>
+  <div class="digital" id="digital"></div>
+</div>
+
+<script>
+(function(){
+  // 目盛りを生成
+  var ticks = document.getElementById('ticks');
+  var svgns = 'http://www.w3.org/2000/svg';
+  for (var i = 0; i < 60; i++) {
+    var isHour = i % 5 === 0;
+    var isQuarter = i % 15 === 0;
+    var line = document.createElementNS(svgns, 'line');
+    line.setAttribute('x1', 100);
+    line.setAttribute('x2', 100);
+    line.setAttribute('y1', 12);
+    line.setAttribute('y2', isQuarter ? 26 : (isHour ? 23 : 17));
+    line.setAttribute('stroke-width', isQuarter ? 3 : (isHour ? 2.2 : .8));
+    line.setAttribute('opacity', isHour ? .9 : .35);
+    line.setAttribute('transform', 'rotate(' + (i * 6) + ' 100 100)');
+    ticks.appendChild(line);
+  }
+
+  var hour = document.getElementById('hour');
+  var minute = document.getElementById('minute');
+  var second = document.getElementById('second');
+  var dateEl = document.getElementById('date');
+  var digitalEl = document.getElementById('digital');
+
+  var days = ['日','月','火','水','木','金','土'];
+  var secAngle = null, lastSec = null, lastDateKey = '';
+
+  function pad(n){ return n < 10 ? '0' + n : '' + n; }
+
+  function render(){
+    var now = new Date();
+    var s = now.getSeconds();
+    var m = now.getMinutes();
+    var h = now.getHours();
+
+    // 秒針は角度を累積させ、59→0 で巻き戻らないようにする
+    if (secAngle === null) {
+      secAngle = s * 6;
+      lastSec = s;
+    } else if (s !== lastSec) {
+      secAngle += ((s - lastSec + 60) % 60) * 6;
+      lastSec = s;
+    }
+    second.style.transform = 'rotate(' + secAngle + 'deg)';
+    minute.style.transform = 'rotate(' + ((m + s / 60) * 6) + 'deg)';
+    hour.style.transform = 'rotate(' + (((h % 12) + m / 60) * 30) + 'deg)';
+
+    var key = now.toDateString();
+    if (key !== lastDateKey) {
+      lastDateKey = key;
+      dateEl.textContent = now.getFullYear() + '年' + (now.getMonth() + 1) + '月'
+        + now.getDate() + '日（' + days[now.getDay()] + '）';
+    }
+    digitalEl.textContent = pad(h) + ':' + pad(m);
+
+    requestAnimationFrame(render);
+  }
+  render();
+})();
+</script>
+</body>
+</html>
